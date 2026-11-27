@@ -7,7 +7,7 @@
 [![Docker](https://img.shields.io/badge/Docker-Multi--Stage_&_Caddy-2496ED?style=flat-square&logo=docker&logoColor=white)](./docker-compose.yml)
 [![Python](https://img.shields.io/badge/Backend-Python_FastAPI-3776AB?style=flat-square&logo=python&logoColor=white)](./services/api)
 [![TypeScript](https://img.shields.io/badge/Frontend-React_&_TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)](./services/web)
-[![CI/CD](https://img.shields.io/badge/CI%2FCD-GitHub_Actions-2088FF?style=flat-square&logo=githubactions&logoColor=white)](./.github/workflows)
+[![CI/CD](https://github.com/HaiderSalim/NimbusOps/actions/workflows/ci.yml/badge.svg)](https://github.com/HaiderSalim/NimbusOps/actions/workflows/ci.yml)
 
 NimbusOps is a reference cloud-native deployment and application architecture pairing a **Python REST microservice** and **React + TypeScript observability dashboard** with multi-stage **Docker** containers, a **Caddy** reverse proxy, modular **Terraform** Infrastructure-as-Code for **AWS**, and automated **GitHub Actions** CI/CD pipelines.
 
