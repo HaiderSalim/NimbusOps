@@ -164,7 +164,10 @@ _metrics = {
 app = FastAPI(
     title="NimbusOps Control Plane API",
     version="1.1.0",
-    description="Cloud-native service health, deployment registry, and Prometheus/CloudWatch telemetry API.",
+    description=(
+        "Cloud-native service health, deployment registry, and "
+        "Prometheus/CloudWatch telemetry API."
+    ),
 )
 
 app.add_middleware(
