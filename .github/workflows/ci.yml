@@ -7,8 +7,8 @@ on:
     branches: [main]
 
 jobs:
-  api-tests:
-    name: Python FastAPI Tests
+  api-lint-and-test:
+    name: Python FastAPI Lint & Tests
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -18,7 +18,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install -r requirements.txt
+          cache: "pip"
+          cache-dependency-path: "services/api/requirements*.txt"
+      - run: pip install -r requirements.txt -r requirements-dev.txt
+      - run: ruff check .
       - run: python -m pytest -v
 
   web-typecheck-and-build:
@@ -33,26 +36,49 @@ jobs:
         with:
           node-version: "22"
       - run: npm install
+      - run: npx tsc --noEmit
       - run: npm run build
 
-  terraform-validate:
-    name: Terraform IaC Validation
+  iac-and-k8s-validate:
+    name: Terraform IaC & Kubernetes Kustomize Validation
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: infra/terraform
     steps:
       - uses: actions/checkout@v4
       - uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: "1.9.8"
-      - run: terraform init -backend=false
-      - run: terraform validate
+      - name: Terraform Format & Schema Validation
+        working-directory: infra/terraform
+        run: |
+          terraform fmt -check
+          terraform init -backend=false
+          terraform validate
+      - name: Kubernetes Kustomize Build Verification
+        run: |
+          kubectl kustomize infra/k8s > /tmp/nimbusops-k8s-rendered.yaml
+          grep -q "kind: HorizontalPodAutoscaler" /tmp/nimbusops-k8s-rendered.yaml
+          grep -q "runAsNonRoot: true" /tmp/nimbusops-k8s-rendered.yaml
 
-  docker-compose-verify:
-    name: Multi-Stage Container Build
+  docker-compose-smoke-test:
+    name: Multi-Stage Container & Caddy E2E Smoke Test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - run: docker compose config -q
       - run: docker compose build
+      - name: Boot Stack & Run Live HTTP Smoke Assertions
+        run: |
+          docker compose up -d
+          for i in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:8080/healthz >/dev/null 2>&1; then
+              break
+            fi
+            sleep 2
+          done
+          curl -fsS -H "X-Correlation-ID: ci-smoke-001" http://127.0.0.1:8080/healthz | grep -q '"status":"ok"'
+          curl -fsS -X POST http://127.0.0.1:8080/api/v1/deployments \
+            -H "Content-Type: application/json" \
+            -d '{"service":"ci-smoke-svc","environment":"staging","version":"v1.1.0","commit_sha":"7a8b9c0"}' | grep -q "ci-smoke-svc"
+          curl -fsS http://127.0.0.1:8080/metrics | grep -q "nimbusops_http_requests_total"
+      - if: always()
+        run: docker compose down -v
